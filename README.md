@@ -75,6 +75,7 @@ Run the tests with `node --test "tests/*.test.mjs"`.
 ## What it does not do
 
 - It catches mistakes. It is not a security barrier: shell commands can get around the folder guard, and `--no-verify` skips the Git hooks. Use folder permissions, and run the checks in CI too.
+- The Git hooks and the Claude Code hook run scripts from the project itself. Checking out a branch you do not trust and then committing, or starting Claude Code there, runs that branch's version of them.
 - The folder guard works only in Claude Code. The other checks work with any agent.
 - It does not judge design, or whether a feature is right. That still needs good tests and review.
 

@@ -24,6 +24,8 @@ test("the folder guard blocks protected folders and services, and nothing else",
   assert.equal(guard("Grep", { pattern: "x", path: base }), 2);
   assert.equal(guard("Grep", { pattern: "x" }, homedir()), 2);
   assert.equal(guard("Glob", { pattern: "../**/*.py" }), 2);
+  assert.equal(guard("Glob", { pattern: "{../live-app,src}/**" }), 2);
+  assert.equal(guard("Glob", { pattern: "*/../../live-app/**" }), 2);
   if (process.platform === "win32") {
     assert.equal(guard("Read", { file_path: base.replace(/^(\w):/, "/$1").replaceAll("\\", "/") + "/live-app/x" }), 2);
   }
@@ -32,7 +34,11 @@ test("the folder guard blocks protected folders and services, and nothing else",
   assert.equal(guard("Bash", { command: "ls ../live-app-copy" }), 0);
   assert.equal(guard("Bash", { command: "git clone https://github.com/someone/live-app.git" }), 0);
   assert.equal(guard("Grep", { pattern: "live-app", path: join(base, "other") }), 0);
-  assert.equal(guard("Glob", { pattern: "src/**/*.cs" }), 0);
+  assert.equal(guard("Glob", { pattern: "src/**/*.{cs,js}" }), 0);
+
+  configure(project, { protectedFolders: ["../link"] });
+  assert.equal(guard("Bash", { command: "cat ../link/x" }), 2);
+  assert.equal(guard("Bash", { command: "cat ../live-app/x" }), 2);
 
   assert.equal(run(process.execPath, [".guardrails/guard-folders.mjs"], project, "not JSON").status, 2);
   put(project, "guardrails.json", "{");
