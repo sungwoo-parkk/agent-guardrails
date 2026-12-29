@@ -1,0 +1,4 @@
+{
+  "stacks": [],
+  "bannedText": [{ "text": "\u2014", "fix": "Use a plain dash." }]
+}
