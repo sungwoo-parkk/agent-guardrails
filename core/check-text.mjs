@@ -1,10 +1,10 @@
 // Usage: check-text.mjs message <file> | staged | all
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { SECRET } from "./secrets.mjs";
 
 const { bannedText = [] } = JSON.parse(readFileSync(new URL("../guardrails.json", import.meta.url), "utf8"));
 const AGENT_CREDIT = /^co-authored-by:.*(claude|anthropic|codex|openai|copilot|cursor|gemini|grok)/im;
-const SECRET = /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|\bGOCSPX-[\w-]{20,}|\bAIza[\w-]{35}|\bAKIA[A-Z0-9]{16}\b|\bgh[pousr]_[A-Za-z0-9]{36,}/;
 
 const git = (...args) => execFileSync("git", args, { maxBuffer: 1 << 28 });
 const paths = (...args) => git(...args, "-z").toString("utf8").split("\0").filter(Boolean);

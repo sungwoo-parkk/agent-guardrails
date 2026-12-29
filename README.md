@@ -21,7 +21,7 @@ You need Windows, PowerShell 7, Git and Node 22.
 ```
 
 `-Stack` is optional.
-The installer adds to an existing `CLAUDE.md` and Claude settings.
+The installer adds to an existing `CLAUDE.md` and Claude settings, and adds the `/learn` skill.
 If the project already has Git hooks or a `Directory.Build.props`, it changes nothing and says what to do.
 
 Then fill in `guardrails.json`, run `pwsh .guardrails/check.ps1`, and commit everything.
@@ -30,7 +30,7 @@ Each new clone of the project must turn on its Git hooks once: `git config core.
 ## Update a project
 
 Pull this repository and run the installer again, without `-Stack`.
-It replaces `.guardrails/` and its part of `CLAUDE.md`, and leaves your settings alone.
+It replaces `.guardrails/`, the `/learn` skill and its part of `CLAUDE.md`, and leaves your settings alone.
 Review the changes with `git diff` before committing.
 
 ## Settings
@@ -61,6 +61,28 @@ Review the changes with `git diff` before committing.
 |---|---|
 | `dotnet` | No blocking on tasks, and no turning off certificate checks. More calls can be banned in the project's own `BannedSymbols.<name>.txt` |
 | `web` | No writing HTML from text, and no `eval`. Network and browser storage can be banned too. JavaScript only, not TypeScript yet |
+
+## Learn from past mistakes
+
+Type `/learn` in Claude Code inside a project that has the guardrails.
+An agent reads your corrections, failed commands, agent reports and fix commits of the last 30 days, then drafts a check for mistakes that happened at least twice.
+It tests each draft in a temporary copy, and applies only what you approve.
+
+It can take a while and use many tokens, so run it every week or two rather than every day.
+It reads your Claude Code transcripts, which can hold private data. The evidence file stays in your temporary folder and is not deleted for you.
+
+## Plugins that go well with it
+
+These are not included, so that they keep getting their own updates.
+A check gives the same answer every time, while these are an agent's judgment.
+
+| Plugin or skill | When |
+|---|---|
+| `/code-review` | Before every merge, in a session that did not write the code. One general reviewer is enough |
+| `security-guidance` | Runs by itself on commits |
+| `silent-failure-hunter`, in `pr-review-toolkit` | Uploads, background jobs, and anything that can lose data quietly |
+| `code-simplifier` | After a feature works and its tests pass |
+| `test-driven-development`, in `superpowers` | While building features and fixing bugs |
 
 ## Improve it
 

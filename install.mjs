@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 const here = import.meta.dirname;
 const [projectArg, ...newStacks] = process.argv.slice(2);
@@ -12,6 +12,7 @@ const git = (...args) => spawnSync("git", args, { cwd: project, encoding: "utf8"
 const configFile = join(project, "guardrails.json");
 const settingsFile = join(project, ".claude/settings.json");
 const claudeFile = join(project, "CLAUDE.md");
+const skillFile = join(project, ".claude/skills/learn/SKILL.md");
 const propsFile = join(project, "Directory.Build.props");
 const IMPORT = '<Import Project="$(MSBuildThisFileDirectory).guardrails/dotnet/guardrails.props" />';
 const HOOKS = ".guardrails/git-hooks";
@@ -46,6 +47,9 @@ if (config.stacks.includes("dotnet") && props !== undefined && !props.includes("
 if (git("status", "--porcelain", "--", ".guardrails").split("\n").some(line => line && !line.startsWith("??"))) {
   problems.push(".guardrails has changes that are not committed, and an update would replace them. Commit or undo them first.");
 }
+if (read(skillFile) !== undefined && !read(skillFile).includes(".guardrails/learn.mjs")) {
+  problems.push(".claude/skills/learn already holds another skill. Rename it first.");
+}
 if (problems.length) {
   console.error("Nothing was changed.\n- " + problems.join("\n- "));
   process.exit(1);
@@ -56,7 +60,7 @@ const packages = join(shared, "web/node_modules");
 const kept = join(project, ".guardrails-node_modules");
 if (existsSync(packages)) renameSync(packages, kept);
 rmSync(shared, { recursive: true, force: true });
-const copy = (from, to) => cpSync(join(here, from), to, { recursive: true, filter: path => !["node_modules", "CLAUDE.block.md"].includes(basename(path)) });
+const copy = (from, to) => cpSync(join(here, from), to, { recursive: true, filter: path => !["node_modules", "CLAUDE.block.md", "skills"].includes(basename(path)) });
 copy("core", shared);
 for (const stack of config.stacks) copy(`stacks/${stack}`, join(shared, stack));
 if (existsSync(kept)) config.stacks.includes("web") ? renameSync(kept, packages) : rmSync(kept, { recursive: true });
@@ -65,13 +69,15 @@ const write = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2
 if (read(configFile) === undefined || newStacks.length) write(configFile, config);
 if (config.stacks.includes("dotnet") && props === undefined) writeFileSync(propsFile, `<Project>\n  ${IMPORT}\n</Project>\n`);
 
+mkdirSync(dirname(skillFile), { recursive: true });
+cpSync(join(here, "core/skills/learn/SKILL.md"), skillFile);
+
 if (!JSON.stringify(settings).includes("guard-folders.mjs")) {
   settings.hooks ??= {};
   (settings.hooks.PreToolUse ??= []).push({
     matcher: "Bash|PowerShell|Monitor|Read|Edit|Write|NotebookEdit|Glob|Grep",
     hooks: [{ type: "command", command: 'node "$CLAUDE_PROJECT_DIR/.guardrails/guard-folders.mjs"' }]
   });
-  mkdirSync(join(project, ".claude"), { recursive: true });
   write(settingsFile, settings);
 }
 

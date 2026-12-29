@@ -5,4 +5,4 @@ M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Blocks the thread and can de
 M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Blocks the thread and can deadlock. Use await.
 M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Blocks the thread and can deadlock. Use await.
 P:System.Net.ServicePointManager.ServerCertificateValidationCallback;Turns off certificate checks. Trust the certificate on the machine instead.
-P:System.Net.Http.HttpClientHandler.ServerCertificateCustomValidationCallback;Turns off certificate checks. Trust the certificate on the machine instead.
+P:System.Net.Http.HttpClientHandler.ServerCertificateCustomValidationCallback;Usually turns off certificate checks. Trust the certificate on the machine instead. If this code makes the check stricter, allow this one line with #pragma warning disable RS0030 and the reason.
