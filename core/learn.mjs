@@ -4,7 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { SECRET } from "./secrets.mjs";
 
@@ -21,7 +21,10 @@ function git(...args) {
 }
 
 const secrets = new RegExp(SECRET.source, "g");
-const clean = text => text.replace(secrets, "[secret]").replace(/\s+/g, " ").trim();
+// The whole key, or everything after its first line when the end is missing.
+const privateKeys = /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[^]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|$)/g;
+const redact = text => text.replace(privateKeys, "[secret]").replace(secrets, "[secret]");
+const clean = text => redact(text).replace(/\s+/g, " ").trim();
 const cut = (text, max) => (clean(text).length > max ? clean(text).slice(0, max) + " [cut]" : clean(text));
 const end = (text, max) => (clean(text).length > max ? "[cut] " + clean(text).slice(-max) : clean(text));
 /** Reports end with their smaller findings, so both ends are kept. */
@@ -32,9 +35,16 @@ const textOf = content => typeof content === "string" ? content
 // Claude Code keeps the sessions of each folder in a folder named after its path.
 const sessionsRoot = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
 const worktrees = git("worktree", "list", "--porcelain").split("\n").filter(line => line.startsWith("worktree ")).map(line => line.slice(9));
-const folders = worktrees.map(path => join(sessionsRoot, resolve(path).replace(/[^a-zA-Z0-9]/g, "-"))).filter(existsSync);
-const transcripts = folders.flatMap(folder => readdirSync(folder, { recursive: true }).map(name => join(folder, name)))
-  .filter(path => path.endsWith(".jsonl") && statSync(path).mtime >= since);
+const transcripts = worktrees.flatMap(worktree => {
+  const folder = join(sessionsRoot, resolve(worktree).replace(/[^a-zA-Z0-9]/g, "-"));
+  if (!existsSync(folder)) return [];
+  // Two paths, such as a-b and a.b, can share a folder, so a session must also name this one.
+  const cwd = `"cwd":${JSON.stringify(resolve(worktree))}`.toLowerCase();
+  const names = readdirSync(folder, { recursive: true }).filter(name => name.endsWith(".jsonl"));
+  const sessions = names.filter(name => dirname(name) === "." && readFileSync(join(folder, name), "utf8").toLowerCase().includes(cwd))
+    .map(name => basename(name, ".jsonl"));
+  return names.filter(name => sessions.includes(basename(name.split(/[\\/]/)[0], ".jsonl"))).map(name => join(folder, name));
+}).filter(path => statSync(path).mtime >= since);
 
 const said = [];
 const reports = [];
@@ -81,7 +91,7 @@ for (const path of transcripts) {
       const tool = call?.name ?? "unknown tool";
       // The same failure with other paths, numbers or names counts as one.
       const key = tool + error.replace(/(["'`]).*?\1|\S*[\\/]\S*|\d+/g, "#").slice(-80);
-      const group = failures.get(key) ?? { tool, error, input: JSON.stringify(call?.input ?? {}), count: 0, sessions: new Set(), first: time, last: time };
+      const group = failures.get(key) ?? { tool, error, input: JSON.stringify(call?.input ?? {}, (key, value) => (typeof value === "string" ? redact(value) : value)), count: 0, sessions: new Set(), first: time, last: time };
       group.count++;
       if (time < group.first) group.first = time;
       if (time > group.last) group.last = time;
