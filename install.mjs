@@ -15,6 +15,7 @@ const claudeFile = join(project, "CLAUDE.md");
 const skillFile = join(project, ".claude/skills/learn/SKILL.md");
 const propsFile = join(project, "Directory.Build.props");
 const IMPORT = '<Import Project="$(MSBuildThisFileDirectory).guardrails/dotnet/guardrails.props" />';
+const IMPORT_ABOVE = `<Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />`;
 const HOOKS = ".guardrails/git-hooks";
 
 // Look for every problem before changing anything.
@@ -92,4 +93,13 @@ writeFileSync(claudeFile,
       : claude.trimEnd() + "\n\n" + block + "\n");
 
 execFileSync("git", ["config", "core.hooksPath", HOOKS], { cwd: project });
+
+// MSBuild reads only the nearest Directory.Build.props, so one in a subfolder hides the C# rules unless it imports the one above.
+if (config.stacks.includes("dotnet")) {
+  const found = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ":(icase,glob)*/**/Directory.Build.props").split("\0");
+  const hiding = found.filter(path => path && existsSync(join(project, path)) && !/<Import\b[^>]*(Directory\.Build|guardrails)\.props/i.test(read(join(project, path))));
+  if (hiding.length) {
+    console.warn(`WARNING: the C# rules do nothing in the folders of ${hiding.join(", ")}. Add this line inside <Project> in each:\n  ${IMPORT_ABOVE}`);
+  }
+}
 console.log(`Guardrails are in ${project}.\nNext: list this project's build and test commands under "checks" in guardrails.json, run "pwsh .guardrails/check.ps1", and commit.`);

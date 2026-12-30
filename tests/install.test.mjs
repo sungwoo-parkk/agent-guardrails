@@ -33,3 +33,21 @@ test("installing stops before changing anything when it would replace the projec
     assert.throws(() => get(project, "guardrails.json"));
   }
 });
+
+test("installing warns about each Directory.Build.props that hides the C# rules", () => {
+  const project = newProject("nested", {
+    ".gitignore": "ignored/\n",
+    "server/Directory.Build.props": "<Project />",
+    "ignored/Directory.Build.props": "<Project />",
+    "linked/Directory.Build.props": '<Project>\n  <Import Project="$(MSBuildThisFileDirectory)../Directory.Build.props" />\n</Project>'
+  });
+  const first = install(project, "dotnet");
+  assert.equal(first.status, 0, first.output);
+  assert.match(first.output, /WARNING.*server\/Directory\.Build\.props/);
+  assert.match(first.output, /GetPathOfFileAbove/);
+  assert.doesNotMatch(first.output, /(linked|ignored)\/Directory/);
+
+  const line = first.output.match(/<Import .*\/>/)[0];
+  put(project, "server/Directory.Build.props", `<Project>\n  ${line}\n</Project>`);
+  assert.doesNotMatch(install(project).output, /WARNING/);
+});

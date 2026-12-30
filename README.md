@@ -23,6 +23,7 @@ You need Windows, PowerShell 7, Git and Node 22.
 `-Stack` is optional.
 The installer adds to an existing `CLAUDE.md` and Claude settings, and adds the `/learn` skill.
 If the project already has Git hooks or a `Directory.Build.props`, it changes nothing and says what to do.
+It warns if a `Directory.Build.props` in a subfolder would keep the C# rules from working there.
 
 Then fill in `guardrails.json`, run `pwsh .guardrails/check.ps1`, and commit everything.
 Each new clone of the project must turn on its Git hooks once: `git config core.hooksPath .guardrails/git-hooks`
